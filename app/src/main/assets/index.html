@@ -1,0 +1,1039 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ARK: Primal Fear Progression Tracker</title>
+  <link rel="stylesheet" href="tw.css" />
+  <style>
+    /* Custom scrollbar for dark sci-fi aesthetic */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #060a11;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1e2c47;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #00e5ff66;
+    }
+
+    /* Subtle hex/grid background pattern */
+    body {
+      background-color: #060a11;
+      background-image:
+        radial-gradient(circle at 15% 15%, rgba(0, 229, 255, 0.06) 0%, transparent 40%),
+        radial-gradient(circle at 85% 25%, rgba(168, 85, 247, 0.06) 0%, transparent 40%),
+        linear-gradient(rgba(30, 44, 71, 0.25) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(30, 44, 71, 0.25) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+      background-attachment: fixed;
+    }
+
+    /* Satisfying checkbox pop animation */
+    @keyframes checkPop {
+      0% { transform: scale(0.85); }
+      50% { transform: scale(1.12); }
+      100% { transform: scale(1); }
+    }
+    .check-pop {
+      animation: checkPop 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Smooth accordion collapse */
+    .accordion-content {
+      transition: max-height 0.3s ease, opacity 0.25s ease;
+    }
+    @media (max-width: 767px) { header { position: static !important; } }
+    button { -webkit-tap-highlight-color: transparent; }
+  </style>
+</head>
+<body class="text-slate-100 min-h-screen antialiased selection:bg-cyan-500/30 selection:text-cyan-200">
+
+  <!-- Toast Notification Container -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 pointer-events-none opacity-0 translate-y-3 transition-all duration-300">
+    <div id="toastInner" class="bg-slate-900/95 border border-cyan-500/40 text-cyan-100 px-4 py-3 rounded-xl shadow-2xl shadow-cyan-950/60 flex items-center gap-2.5 text-sm font-medium backdrop-blur-md">
+      <svg class="w-4 h-4 text-cyan-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+      <span id="toastMsg">Saved</span>
+    </div>
+  </div>
+
+  <!-- Reset Confirmation Modal -->
+  <div id="resetModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="bg-ark-surface border border-rose-500/40 rounded-2xl max-w-md w-full p-6 shadow-2xl shadow-rose-950/40">
+      <div class="flex items-center gap-3 mb-3">
+        <div class="w-10 h-10 rounded-xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/></svg>
+        </div>
+        <h3 class="text-lg font-bold text-white">Reset All Progress?</h3>
+      </div>
+      <p class="text-sm text-slate-400 leading-relaxed mb-6">
+        This will uncheck every creature and boss across all sections and clear your saved data. Consider exporting a JSON backup first.
+      </p>
+      <div class="flex items-center justify-end gap-3">
+        <button id="cancelResetBtn" class="px-4 py-2 rounded-xl text-sm font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 transition">
+          Cancel
+        </button>
+        <button id="confirmResetBtn" class="px-4 py-2 rounded-xl text-sm font-semibold bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-900/40 transition">
+          Yes, Reset Everything
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header class="sticky top-0 z-30 bg-ark-bg/85 backdrop-blur-xl border-b border-ark-border/80">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div class="flex items-center gap-3.5">
+          <!-- Implant-inspired SVG Logo -->
+          <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-cyan-500/20 via-emerald-500/15 to-purple-500/20 border border-cyan-400/40 flex items-center justify-center shadow-lg shadow-cyan-950/50 shrink-0">
+            <svg class="w-6 h-6 text-cyan-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M12 2L4.5 12L12 22L19.5 12L12 2Z" stroke-linejoin="round"/>
+              <path d="M12 7L8.5 12L12 17L15.5 12L12 7Z" fill="rgba(0,229,255,0.22)" stroke-linejoin="round"/>
+              <circle cx="12" cy="12" r="1.5" fill="#00e5ff"/>
+            </svg>
+          </div>
+          <div>
+            <h1 class="font-display text-lg sm:text-xl font-bold tracking-wide text-white leading-tight">
+              ARK: <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-emerald-300 to-purple-400">Primal Fear</span> Tracker
+            </h1>
+            <p class="text-xs text-slate-400">Complete Creature, Boss &amp; Add-On Progression Checklist</p>
+          </div>
+        </div>
+
+        <!-- Backup / Reset Actions -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="exportBtn" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-ark-card hover:bg-slate-800 text-cyan-300 border border-cyan-500/30 transition">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V4"/></svg>
+            Export JSON
+          </button>
+          <label class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-ark-card hover:bg-slate-800 text-emerald-300 border border-emerald-500/30 transition cursor-pointer">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M16 12l-4-4m0 0L8 12m4-4v12"/></svg>
+            Import JSON
+            <input id="importInput" type="file" accept=".json,application/json" class="hidden" />
+          </label>
+          <button id="resetBtn" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-ark-card hover:bg-rose-950/60 text-rose-300 border border-rose-500/30 transition">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+            Reset
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Overall Progress Dashboard -->
+    <section class="bg-ark-surface/90 border border-ark-border rounded-2xl p-5 sm:p-6 shadow-xl backdrop-blur-md">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-4">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-widest text-cyan-400 mb-1">Overall Progression</p>
+          <div class="flex items-baseline gap-3">
+            <span id="overallPercent" class="font-display text-3xl sm:text-4xl font-extrabold text-white">0%</span>
+            <span id="overallCount" class="text-sm text-slate-400 font-medium">0 / 0 completed</span>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 text-xs">
+          <button id="expandAllBtn" class="px-3 py-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">Expand All</button>
+          <button id="collapseAllBtn" class="px-3 py-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">Collapse All</button>
+        </div>
+      </div>
+
+      <!-- Main Progress Bar -->
+      <div class="w-full h-3.5 bg-slate-900 rounded-full overflow-hidden border border-slate-800 p-0.5 mb-5">
+        <div id="overallBar" class="h-full rounded-full bg-gradient-to-r from-cyan-400 via-emerald-400 to-purple-500 transition-all duration-500 ease-out" style="width: 0%"></div>
+      </div>
+
+      <!-- 4 Main Category Summary Cards -->
+      <div id="summaryCards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5"></div>
+    </section>
+
+    <!-- Search, Filter & Category Tabs -->
+    <section class="bg-ark-surface/90 border border-ark-border rounded-2xl p-4 shadow-lg backdrop-blur-md space-y-3.5">
+      <div class="flex flex-col md:flex-row gap-3">
+        <!-- Search Input -->
+        <div class="relative flex-1">
+          <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z"/></svg>
+          <input
+            id="searchInput"
+            type="text"
+            placeholder="Search creatures, bosses, or tiers (e.g. Wyvern, Dodo, Apex, Rex)..."
+            class="w-full bg-ark-bg border border-ark-border focus:border-cyan-400/70 focus:ring-2 focus:ring-cyan-500/20 rounded-xl pl-10 pr-10 py-2.5 text-sm text-white placeholder-slate-500 outline-none transition"
+          />
+          <button id="clearSearchBtn" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white transition" aria-label="Clear search">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
+
+        <!-- Status Filter Buttons -->
+        <div class="flex items-center bg-ark-bg p-1 rounded-xl border border-ark-border shrink-0">
+          <button data-status="all" class="status-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">All</button>
+          <button data-status="unchecked" class="status-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition text-slate-400 hover:text-slate-200 border border-transparent">Unchecked</button>
+          <button data-status="checked" class="status-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition text-slate-400 hover:text-slate-200 border border-transparent">Checked</button>
+        </div>
+      </div>
+
+      <!-- Category Tabs -->
+      <div id="categoryTabs" class="flex flex-wrap gap-2"></div>
+    </section>
+
+    <!-- Checklist Container -->
+    <div id="checklistContainer" class="space-y-6 pb-12"></div>
+
+    <!-- Empty State -->
+    <div id="emptyState" class="hidden text-center py-16 bg-ark-surface/60 border border-ark-border border-dashed rounded-2xl">
+      <div class="w-12 h-12 mx-auto mb-3 rounded-xl bg-slate-800/80 flex items-center justify-center text-slate-400">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z"/></svg>
+      </div>
+      <h3 class="text-base font-semibold text-slate-200 mb-1">No matching entries found</h3>
+      <p class="text-xs text-slate-400">Try adjusting your search query or switching your status/category filters.</p>
+    </div>
+
+  </main>
+
+  <script>
+    // =========================================================================
+    // DATA DEFINITION: Complete ARK Primal Fear Checklist
+    // =========================================================================
+    const CHECKLIST_DATA = [
+      {
+        id: 'base-tiers',
+        title: 'Base Mod Tiers',
+        fullTitle: 'Section 1: Primal Fear Base Mod — Progression Tiers',
+        accent: 'emerald',
+        description: 'Core vanilla-to-endgame creature progression tiers scaled by stat multiplier.',
+        tiers: [
+          {
+            id: 'toxic',
+            name: 'Toxic Tier',
+            badge: '3x Stat Scale',
+            color: 'emerald',
+            items: [
+              'Ankylosaurus', 'Argentavis', 'Baryonyx', 'Beelzebufo', 'Carbonemys', 'Carnotaurus',
+              'Castoroides', 'Compy', 'Dilophosaur', 'Dimorphodon', 'Dire Bear', 'Direwolf', 'Dodo',
+              'Doedicurus', 'Equus', 'Gigantopithecus', 'Iguanodon', 'Jerboa', 'Lystrosaurus',
+              'Megaloceros', 'Megatherium', 'Moschops', 'Oviraptor', 'Pachy', 'Parasaur', 'Phiomia',
+              'Pteranodon', 'Raptor', 'Sabertooth', 'Sarco', 'Stegosaurus', 'Tapejara',
+              'Therizinosaurus', 'Trike', 'Troodon'
+            ]
+          },
+          {
+            id: 'alpha',
+            name: 'Alpha Tier',
+            badge: '5x Stat Scale',
+            color: 'cyan',
+            items: [
+              'Allosaurus', 'Anglerfish', 'Ankylosaurus', 'Araneo', 'Archaeopteryx', 'Argentavis',
+              'Arthropluera', 'Baryonyx', 'Basilosaurus', 'Beelzebufo', 'Brontosaurus', 'Carbonemys',
+              'Carnotaurus', 'Castoroides', 'Chalicotherium', 'Compy', 'Daeodon', 'Dilophosaur',
+              'Dimetrodon', 'Dimorphodon', 'Diplocaulus', 'Diplodocus', 'Dire Bear', 'Direwolf',
+              'Dodo', 'Doedicurus', 'Dung Beetle', 'Dunkleosteus', 'Electrophorus', 'Equus',
+              'Giganotosaurus', 'Gigantopithecus', 'Griffin', 'Hesperornis', 'Hyaenodon',
+              'Ichthyornis', 'Ichthyosaurus', 'Iguanodon', 'Kairuku', 'Kaprosuchus', 'Kentrosaurus',
+              'Lymantria', 'Lystrosaurus', 'Mammoth', 'Manta', 'Megalania', 'Megaloceros',
+              'Megalodon', 'Megalosaurus', 'Meganeura', 'Megatherium', 'Mesopithecus',
+              'Microraptor', 'Mosasaurus', 'Moschops', 'Onyc', 'Otter', 'Oviraptor', 'Pachy',
+              'Pachyrhinosaurus', 'Paraceratherium', 'Parasaur', 'Pegomastax', 'Pelagornis',
+              'Phiomia', 'Plesiosaur', 'Procoptodon', 'Pteranodon', 'Pulmonoscorpius', 'Purlovia',
+              'Quetzal', 'Raptor', 'Rex', 'Sabertooth', 'Sarco', 'Spinosaur', 'Stegosaurus',
+              'Tapejara', 'Terror Bird', 'Therizinosaurus', 'Thylacoleo', 'Titanoboa', 'Trike',
+              'Troodon', 'Tusoteuthis', 'Woolly Rhino', 'Yutyrannus'
+            ]
+          },
+          {
+            id: 'elemental',
+            name: 'Elemental — Caustic, Electric, Fire, Ice, Light, Dark',
+            badge: '7x / 14x Stat Scale',
+            color: 'amber',
+            items: [
+              'Caustic/Electric/Fire/Ice: Archaeopteryx',
+              'Caustic/Electric/Fire/Ice: Featherlight',
+              'Caustic/Electric/Fire/Ice: Griffin',
+              'Caustic/Electric/Fire/Ice: Megaraptor',
+              'Caustic/Electric/Fire/Ice: Wyvern (Fire, Ice, Lightning, Poison)',
+              'Light/Dark: Griffin',
+              'Light/Dark: Megaraptor',
+              'Light/Dark: Wyvern',
+              'Light/Dark: Elemental variants of apex flyers'
+            ]
+          },
+          {
+            id: 'apex',
+            name: 'Apex Tier',
+            badge: '10x Stat Scale',
+            color: 'rose',
+            items: [
+              'Allosaurus', 'Araneo', 'Argentavis', 'Baryonyx', 'Basilosaurus', 'Carnotaurus',
+              'Dire Bear', 'Direwolf', 'Giganotosaurus', 'Griffin', 'Indominus Rex', 'Kaprosuchus',
+              'Megalodon', 'Megalosaurus', 'Mosasaurus', 'Plesiosaur', 'Pulmonoscorpius', 'Raptor',
+              'Rex', 'Sabertooth', 'Sarco', 'Spinosaur', 'Terror Bird', 'Therizinosaurus',
+              'Thylacoleo', 'Titanoboa', 'Tusoteuthis', 'Woolly Rhino', 'Yutyrannus'
+            ]
+          },
+          {
+            id: 'omega',
+            name: 'Omega & Black Omega',
+            badge: '13x / 16x Stat Scale',
+            color: 'purple',
+            items: [
+              'Allosaurus', 'Fire Wyvern', 'Ice Wyvern', 'Lightning Wyvern', 'Poison Wyvern',
+              'Indominus Rex', 'Reaper', 'Rex', 'Spinosaur'
+            ]
+          },
+          {
+            id: 'fabled',
+            name: 'Fabled Tier',
+            badge: '16x Stat Scale',
+            color: 'amber',
+            items: [
+              'Ankylosaurus', 'Argentavis', 'Beelzebufo', 'Castoroides', 'Doedicurus', 'Equus',
+              'Grifficorn', 'Griffin', 'Iguanodon', 'Megaloceros', 'Megatherium', 'Otter',
+              'Pteranodon', 'Quetzal', 'Snow Owl', 'Tapejara', 'Therizinosaurus', 'Trike',
+              'Unicorn', 'Woolly Rhino'
+            ]
+          },
+          {
+            id: 'celestial',
+            name: 'Celestial & Ascended Celestial',
+            badge: '25x+ Stat Scale',
+            color: 'cyan',
+            items: [
+              'Allosaurus', 'Argentavis', 'Bear', 'Ferox', 'Griffin', 'Indominus Rex', 'Rex',
+              'Rock Drake', 'Seeker', 'Snow Owl', 'Spinosaur', 'Wyvern'
+            ]
+          },
+          {
+            id: 'demonic',
+            name: 'Demonic Tier',
+            badge: '30x Stat Scale',
+            color: 'rose',
+            items: [
+              'Bulbdog', 'Equus', 'Featherlight', 'Glowtail', 'Hyaenodon', 'Mesopithecus',
+              'Parasaur', 'Reaper Empress', 'Roll Rat', 'Shinehorn', 'Thorny Dragon'
+            ]
+          },
+          {
+            id: 'chaos-spirit',
+            name: 'Chaos & Spirit',
+            badge: 'Endgame',
+            color: 'purple',
+            items: [
+              'Chaos Wyvern', 'Spirit Wyvern', 'Chaos Guardian', 'Spirit Guardian',
+              'Wild Boss Expansion variants'
+            ]
+          },
+          {
+            id: 'specialty',
+            name: 'Specialty & Utility Tiers',
+            badge: 'Base Mod',
+            color: 'emerald',
+            items: [
+              'Elder Tier: Hesperornis', 'Elder Tier: Ichthyornis', 'Elder Tier: Moschops', 'Elder Tier: Otter',
+              'Buffoon Tier: Ferox', 'Buffoon Tier: Gigantopithecus', 'Buffoon Tier: Nameless',
+              'Primal Tek: Tek Parasaur', 'Primal Tek: Tek Quetzal', 'Primal Tek: Tek Raptor',
+              'Primal Tek: Tek Rex', 'Primal Tek: Tek Stegosaurus', 'Primal Tek: Tek Trike',
+              'Corrupted: Corrupted Carno', 'Corrupted: Dilophosaur', 'Corrupted: Giganotosaurus',
+              'Corrupted: Pteranodon', 'Corrupted: Raptor', 'Corrupted: Rex', 'Corrupted: Spino',
+              'Corrupted: Stego', 'Corrupted: Trike', 'Corrupted: Wyvern',
+              'Malin & Misc: Brachiosaurus', 'Malin & Misc: Bunny', 'Malin & Misc: Indominus Rex',
+              'Malin & Misc: Legendary Pegasus'
+            ]
+          }
+        ]
+      },
+      {
+        id: 'base-bosses',
+        title: 'Base Mod Bosses',
+        fullTitle: 'Section 2: Base Mod Bosses (Ordered by Tier)',
+        accent: 'rose',
+        description: 'Mini-bosses, Primal/Origin bosses, Emperors, Guardians, and Endgame Colossi.',
+        tiers: [
+          {
+            id: 'mini-bosses',
+            name: 'Mini-Bosses',
+            badge: 'Untameable',
+            color: 'amber',
+            items: ['Captain Black Boulder', 'Artifacto the Great']
+          },
+          {
+            id: 'primal-bosses',
+            name: 'Primal Bosses',
+            badge: 'Untameable',
+            color: 'rose',
+            items: [
+              'Primal Argentavis', 'Primal Carno', 'Primal Dire Bear', 'Primal Kairuku',
+              'Primal Raptor', 'Primal Rex', 'Primal Spino', 'Primal Wyvern'
+            ]
+          },
+          {
+            id: 'origin-bosses',
+            name: 'Origin Bosses',
+            badge: 'Tameable',
+            color: 'emerald',
+            items: [
+              'Origin Argentavis', 'Origin Carno', 'Origin Dire Bear', 'Origin Kairuku',
+              'Origin Raptor', 'Origin Rex', 'Origin Spino', 'Origin Wyvern'
+            ]
+          },
+          {
+            id: 'emperor-empress',
+            name: 'Emperor & Empress',
+            badge: 'Special',
+            color: 'purple',
+            items: ['Celestial Emperor (Indominus Rex)', 'Demonic Reaper Empress']
+          },
+          {
+            id: 'guardians',
+            name: 'Guardians',
+            badge: 'Special',
+            color: 'cyan',
+            items: ['Chaos Guardian', 'Spirit Guardian']
+          },
+          {
+            id: 'endgame-bosses',
+            name: 'Endgame Bosses',
+            badge: 'Untameable',
+            color: 'rose',
+            items: [
+              'Pikkon the Creator', 'Nova the Destroyer', "Pikkon's Revenge",
+              'Caustic Colossus', 'Electric Colossus', 'Fire Colossus', 'Ice Colossus'
+            ]
+          }
+        ]
+      },
+      {
+        id: 'official-expansions',
+        title: 'Official Expansions',
+        fullTitle: 'Section 3: Official Primal Fear Expansion Mods',
+        accent: 'cyan',
+        description: 'Official DLC map integrations and wild boss expansions by Pikkon.',
+        tiers: [
+          {
+            id: 'boss-expansion',
+            name: 'Boss Expansion',
+            badge: 'Tameable / Untameable',
+            color: 'rose',
+            items: [
+              'Broodmother Lysrix', 'Dragon', 'Megapithecus (Gorilla)',
+              'Manticore', 'DodoRex', 'DodoWyvern'
+            ]
+          },
+          {
+            id: 'aberration-exp',
+            name: 'Aberration Expansion',
+            badge: 'DLC Map',
+            color: 'purple',
+            items: [
+              'Alpha: Basilisk', 'Alpha: Bulbdog', 'Alpha: Featherlight', 'Alpha: Glowtail',
+              'Alpha: Karkinos', 'Alpha: Nameless', 'Alpha: Ravager', 'Alpha: Roll Rat',
+              'Alpha: Seeker', 'Alpha: Shinehorn',
+              'Apex: Basilisk', 'Apex: Karkinos', 'Apex: Ravager', 'Apex: Reaper King',
+              'Apex: Reaper Queen', 'Apex: Rock Drake', 'Apex: Seeker',
+              'Fabled: Bulbdog', 'Fabled: Featherlight', 'Fabled: Glowtail', 'Fabled: Roll Rat', 'Fabled: Shinehorn',
+              'Celestial: Rock Drake', 'Celestial: Seeker',
+              'Demonic: Bulbdog', 'Demonic: Glowtail', 'Demonic: Roll Rat', 'Demonic: Shinehorn',
+              'Other: Toxic Ravager', 'Other: Buffoon Nameless', 'Other: Shadow Nameless',
+              'Other: Reaper King', 'Other: Reaper Queen'
+            ]
+          },
+          {
+            id: 'scorched-exp',
+            name: 'Scorched Earth Expansion',
+            badge: 'DLC Map',
+            color: 'amber',
+            items: [
+              'Alpha: Deathworm', 'Alpha: Jerboa', 'Alpha: Jug Bug', 'Alpha: Lymantria',
+              'Alpha: Mantis', 'Alpha: Morellatops', 'Alpha: Rock Elemental', 'Alpha: Thorny Dragon', 'Alpha: Vulture',
+              'Apex: Mantis', 'Apex: Rock Elemental', 'Apex: Thorny Dragon',
+              'Fabled: Jerboa', 'Fabled: Mantis', 'Fabled: Morellatops',
+              'Omega & Necro: Fire Wyvern', 'Omega & Necro: Ice Wyvern',
+              'Omega & Necro: Lightning Wyvern', 'Omega & Necro: Poison Wyvern'
+            ]
+          },
+          {
+            id: 'extinction-exp',
+            name: 'Extinction Expansion',
+            badge: 'DLC Map',
+            color: 'cyan',
+            items: [
+              'Alpha/Apex/Fabled: Enforcer', 'Alpha/Apex/Fabled: Gacha', 'Alpha/Apex/Fabled: Gasbags',
+              'Alpha/Apex/Fabled: Managarmr', 'Alpha/Apex/Fabled: Scout', 'Alpha/Apex/Fabled: Snow Owl',
+              'Alpha/Apex/Fabled: Velonasaur',
+              'Corrupted Spawns: Corrupted Carno', 'Corrupted Spawns: Dilophosaur', 'Corrupted Spawns: Giganotosaurus',
+              'Corrupted Spawns: Pteranodon', 'Corrupted Spawns: Raptor', 'Corrupted Spawns: Rex',
+              'Corrupted Spawns: Rock Drake', 'Corrupted Spawns: Spino', 'Corrupted Spawns: Stego',
+              'Corrupted Spawns: Trike', 'Corrupted Spawns: Wyvern'
+            ]
+          },
+          {
+            id: 'genesis-exp',
+            name: 'Genesis Expansion',
+            badge: 'DLC Map',
+            color: 'emerald',
+            items: [
+              'Alpha/Apex/Fabled: Astrocetus', 'Alpha/Apex/Fabled: Bloodstalker',
+              'Alpha/Apex/Fabled: Ferox Small & Large', 'Alpha/Apex/Fabled: Magmasaur', 'Alpha/Apex/Fabled: Megachelon',
+              'X-Allosaurus', 'X-Ankylosaur', 'X-Argentavis', 'X-Basilosaurus', 'X-Dunkleosteus',
+              'X-Ichthyosaurus', 'X-Megalodon', 'X-Mosasaurus', 'X-Otter', 'X-Paraceratherium',
+              'X-Parasaur', 'X-Raptor', 'X-Rex', 'X-Rock Elemental', 'X-Sabertooth',
+              'X-Spino', 'X-Tapejara', 'X-Triceratops', 'X-Woolly Rhino', 'X-Yutyrannus'
+            ]
+          }
+        ]
+      },
+      {
+        id: 'community-addons',
+        title: 'Community Add-Ons',
+        fullTitle: 'Section 4: Popular Unofficial & Community Add-Ons',
+        accent: 'purple',
+        description: 'Fan-made expansions adding Dodo tiers, Noxious variants, and Fey bosses.',
+        tiers: [
+          {
+            id: 'dodo-exp',
+            name: 'Primal Fear Dodo Expansion',
+            badge: 'Zythara',
+            color: 'amber',
+            items: [
+              'Toxic Dodo', 'Alpha Dodo', 'Apex Dodo',
+              'Elemental Dodos (Caustic, Electric, Fire, Ice)',
+              'Fabled Dodo', 'Omega Dodo', 'Celestial Dodo', 'Demonic Dodo',
+              'Chaos Dodo', 'Spirit Dodo', 'DodoReaper', 'Nuka Dodo', 'Origin Dodo', 'Primal Dodo'
+            ]
+          },
+          {
+            id: 'noxious-exp',
+            name: 'Primal Fear Noxious Creatures',
+            badge: 'Community',
+            color: 'emerald',
+            items: [
+              'Noxious Allosaurus', 'Noxious Ankylosaurus', 'Noxious Argentavis', 'Noxious Baryonyx',
+              'Noxious Carnotaurus', 'Noxious Dilophosaur', 'Noxious Dire Bear', 'Noxious Direwolf',
+              'Noxious Dodo', 'Noxious Griffin', 'Noxious Raptor', 'Noxious Rex',
+              'Noxious Sabertooth', 'Noxious Spinosaur', 'Noxious Stegosaurus',
+              'Noxious Therizinosaurus', 'Noxious Trike', 'Noxious Wyvern'
+            ]
+          },
+          {
+            id: 'fey-exp',
+            name: 'Primal Fear Fey Expansion',
+            badge: 'Zythara',
+            color: 'purple',
+            items: [
+              'Fey Tier Creatures',
+              'Dragolf (Vanilla & Alpha tiers)',
+              'Fey Carchar Emperor (Tier 3 Boss)',
+              'Fey Forest Golem (Tier 5 Boss)',
+              'Loot Turtle (Saddle Boss)'
+            ]
+          }
+        ]
+      }
+    ];
+
+    // Accent color utility maps (Tailwind-safe static class strings)
+    const ACCENT = {
+      cyan: {
+        text: 'text-cyan-400',
+        badge: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
+        bar: 'bg-gradient-to-r from-cyan-500 to-sky-400',
+        border: 'border-cyan-500/40',
+        ring: 'bg-cyan-500 border-cyan-400',
+        cardGlow: 'hover:border-cyan-400/50',
+        checkedBg: 'bg-cyan-500/10 border-cyan-500/40',
+      },
+      emerald: {
+        text: 'text-emerald-400',
+        badge: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+        bar: 'bg-gradient-to-r from-emerald-500 to-teal-400',
+        border: 'border-emerald-500/40',
+        ring: 'bg-emerald-500 border-emerald-400',
+        cardGlow: 'hover:border-emerald-400/50',
+        checkedBg: 'bg-emerald-500/10 border-emerald-500/40',
+      },
+      amber: {
+        text: 'text-amber-400',
+        badge: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+        bar: 'bg-gradient-to-r from-amber-500 to-yellow-400',
+        border: 'border-amber-500/40',
+        ring: 'bg-amber-500 border-amber-400',
+        cardGlow: 'hover:border-amber-400/50',
+        checkedBg: 'bg-amber-500/10 border-amber-500/40',
+      },
+      purple: {
+        text: 'text-purple-400',
+        badge: 'bg-purple-500/15 text-purple-300 border-purple-500/30',
+        bar: 'bg-gradient-to-r from-purple-500 to-fuchsia-400',
+        border: 'border-purple-500/40',
+        ring: 'bg-purple-500 border-purple-400',
+        cardGlow: 'hover:border-purple-400/50',
+        checkedBg: 'bg-purple-500/10 border-purple-500/40',
+      },
+      rose: {
+        text: 'text-rose-400',
+        badge: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
+        bar: 'bg-gradient-to-r from-rose-500 to-orange-400',
+        border: 'border-rose-500/40',
+        ring: 'bg-rose-500 border-rose-400',
+        cardGlow: 'hover:border-rose-400/50',
+        checkedBg: 'bg-rose-500/10 border-rose-500/40',
+      }
+    };
+
+    // =========================================================================
+    // STATE MANAGEMENT
+    // =========================================================================
+    const STORAGE_KEY = 'ark_primal_fear_tracker_v1';
+    const OPEN_STATE_KEY = 'ark_primal_fear_open_tiers_v1';
+
+    let checkedMap = loadJSON(STORAGE_KEY, {});
+    let openTiers = loadJSON(OPEN_STATE_KEY, {
+      toxic: true,
+      alpha: false,
+      'mini-bosses': true,
+      'boss-expansion': true,
+      'dodo-exp': true
+    });
+
+    let activeCategory = 'all';
+    let statusFilter = 'all';
+    let searchQuery = '';
+
+    function loadJSON(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch (e) {
+        return fallback;
+      }
+    }
+
+    function saveProgress() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(checkedMap));
+      } catch (e) {
+        console.error('Failed to save progress:', e);
+      }
+    }
+
+    function saveOpenState() {
+      try {
+        localStorage.setItem(OPEN_STATE_KEY, JSON.stringify(openTiers));
+      } catch (e) {}
+    }
+
+    function makeItemId(sectionId, tierId, idx) {
+      return `${sectionId}__${tierId}__${idx}`;
+    }
+
+    // Toast notification helper
+    let toastTimer;
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastMsg').textContent = msg;
+      toast.classList.remove('opacity-0', 'translate-y-3');
+      toast.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-3');
+        toast.classList.remove('opacity-100', 'translate-y-0');
+      }, 2200);
+    }
+
+    // =========================================================================
+    // COMPUTE STATS
+    // =========================================================================
+    function getStats() {
+      let totalAll = 0;
+      let checkedAll = 0;
+      const sectionStats = {};
+      const tierStats = {};
+
+      for (const section of CHECKLIST_DATA) {
+        let sTotal = 0;
+        let sChecked = 0;
+        for (const tier of section.tiers) {
+          let tTotal = tier.items.length;
+          let tChecked = 0;
+          tier.items.forEach((_, idx) => {
+            if (checkedMap[makeItemId(section.id, tier.id, idx)]) tChecked++;
+          });
+          tierStats[tier.id] = { total: tTotal, checked: tChecked };
+          sTotal += tTotal;
+          sChecked += tChecked;
+        }
+        sectionStats[section.id] = { total: sTotal, checked: sChecked };
+        totalAll += sTotal;
+        checkedAll += sChecked;
+      }
+
+      return { totalAll, checkedAll, sectionStats, tierStats };
+    }
+
+    // =========================================================================
+    // RENDER DASHBOARD & TABS
+    // =========================================================================
+    function renderDashboard(stats) {
+      const pct = stats.totalAll ? Math.round((stats.checkedAll / stats.totalAll) * 100) : 0;
+      document.getElementById('overallPercent').textContent = `${pct}%`;
+      document.getElementById('overallCount').textContent = `${stats.checkedAll} / ${stats.totalAll} completed`;
+      document.getElementById('overallBar').style.width = `${pct}%`;
+
+      const summaryContainer = document.getElementById('summaryCards');
+      summaryContainer.innerHTML = CHECKLIST_DATA.map(sec => {
+        const st = stats.sectionStats[sec.id];
+        const sPct = st.total ? Math.round((st.checked / st.total) * 100) : 0;
+        const a = ACCENT[sec.accent];
+        return `
+          <button
+            onclick="selectCategory('${sec.id}')"
+            class="text-left bg-ark-card/90 border border-ark-border ${a.cardGlow} rounded-xl p-3.5 transition group"
+          >
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <span class="text-xs font-semibold text-slate-300 group-hover:text-white truncate">${sec.title}</span>
+              <span class="text-xs font-bold ${a.text}">${sPct}%</span>
+            </div>
+            <div class="w-full h-2 bg-slate-900 rounded-full overflow-hidden mb-1.5">
+              <div class="h-full rounded-full ${a.bar} transition-all duration-500" style="width: ${sPct}%"></div>
+            </div>
+            <p class="text-[11px] text-slate-500">${st.checked} / ${st.total} entries</p>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderCategoryTabs() {
+      const container = document.getElementById('categoryTabs');
+      const tabs = [{ id: 'all', label: 'All Sections' }, ...CHECKLIST_DATA.map(s => ({ id: s.id, label: s.title }))];
+      container.innerHTML = tabs.map(t => {
+        const active = activeCategory === t.id;
+        return `
+          <button
+            onclick="selectCategory('${t.id}')"
+            class="px-3.5 py-1.5 rounded-xl text-xs font-semibold transition border ${
+              active
+                ? 'bg-cyan-500/20 text-cyan-200 border-cyan-400/50 shadow-sm shadow-cyan-950/60'
+                : 'bg-ark-bg text-slate-400 border-ark-border hover:text-slate-200 hover:border-slate-600'
+            }"
+          >${t.label}</button>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // RENDER CHECKLIST
+    // =========================================================================
+    function renderChecklist(stats) {
+      const container = document.getElementById('checklistContainer');
+      const emptyState = document.getElementById('emptyState');
+      const q = searchQuery.trim().toLowerCase();
+
+      let totalVisibleItems = 0;
+      const sectionsHtml = CHECKLIST_DATA
+        .filter(sec => activeCategory === 'all' || sec.id === activeCategory)
+        .map(sec => {
+          const sAccent = ACCENT[sec.accent];
+          const secStat = stats.sectionStats[sec.id];
+          const secPct = secStat.total ? Math.round((secStat.checked / secStat.total) * 100) : 0;
+
+          const tiersHtml = sec.tiers.map(tier => {
+            const tAccent = ACCENT[tier.color] || sAccent;
+            const tStat = stats.tierStats[tier.id];
+            const tPct = tStat.total ? Math.round((tStat.checked / tStat.total) * 100) : 0;
+
+            const filteredItems = tier.items
+              .map((label, idx) => ({
+                label,
+                idx,
+                id: makeItemId(sec.id, tier.id, idx),
+                checked: !!checkedMap[makeItemId(sec.id, tier.id, idx)]
+              }))
+              .filter(item => {
+                if (statusFilter === 'checked' && !item.checked) return false;
+                if (statusFilter === 'unchecked' && item.checked) return false;
+                if (q) {
+                  const matchText = `${item.label} ${tier.name} ${tier.badge} ${sec.title}`.toLowerCase();
+                  return matchText.includes(q);
+                }
+                return true;
+              });
+
+            if (filteredItems.length === 0) return '';
+            totalVisibleItems += filteredItems.length;
+
+            // Auto-expand when user is actively searching
+            const isOpen = q ? true : !!openTiers[tier.id];
+            const allChecked = tStat.checked === tStat.total && tStat.total > 0;
+
+            const itemsGrid = filteredItems.map(item => `
+              <button
+                type="button"
+                onclick="toggleItem('${item.id}', this)"
+                class="group flex items-center gap-2.5 px-3 py-2.5 rounded-xl border text-left transition-all duration-150 ${
+                  item.checked
+                    ? `${tAccent.checkedBg} text-white`
+                    : 'bg-ark-bg/80 border-ark-border/80 text-slate-300 hover:border-slate-500 hover:bg-slate-800/70'
+                }"
+              >
+                <span class="w-4.5 h-4.5 w-[18px] h-[18px] rounded-md border flex items-center justify-center shrink-0 transition-all ${
+                  item.checked
+                    ? `${tAccent.ring} text-slate-950 check-pop`
+                    : 'border-slate-600 bg-slate-900/80 group-hover:border-slate-400'
+                }">
+                  ${item.checked ? '<svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>' : ''}
+                </span>
+                <span class="text-xs sm:text-[13px] font-medium leading-snug ${item.checked ? 'line-through decoration-slate-400/70 text-slate-200' : ''}">
+                  ${escapeHtml(item.label)}
+                </span>
+              </button>
+            `).join('');
+
+            return `
+              <div class="bg-ark-card/85 border ${allChecked ? tAccent.border : 'border-ark-border'} rounded-2xl overflow-hidden transition">
+                <!-- Accordion Header -->
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 py-3.5 cursor-pointer hover:bg-slate-800/40 transition" onclick="toggleTier('${tier.id}')">
+                  <div class="flex items-center gap-3 min-w-0">
+                    <svg class="w-4 h-4 text-slate-400 shrink-0 transition-transform duration-200 ${isOpen ? 'rotate-90' : ''}" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+                    <h3 class="text-sm sm:text-base font-bold text-white truncate">${escapeHtml(tier.name)}</h3>
+                    <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider border ${tAccent.badge} shrink-0">
+                      ${escapeHtml(tier.badge)}
+                    </span>
+                  </div>
+
+                  <div class="flex items-center gap-2.5 pl-7 sm:pl-0" onclick="event.stopPropagation()">
+                    <span class="text-xs font-semibold ${allChecked ? tAccent.text : 'text-slate-400'} whitespace-nowrap">
+                      ${tStat.checked} / ${tStat.total} (${tPct}%)
+                    </span>
+                    <div class="hidden md:block w-20 h-1.5 bg-slate-900 rounded-full overflow-hidden">
+                      <div class="h-full ${tAccent.bar} transition-all duration-300" style="width:${tPct}%"></div>
+                    </div>
+                    <button
+                      type="button"
+                      onclick="setTierAll('${sec.id}', '${tier.id}', true)"
+                      class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 hover:bg-emerald-500/20 text-slate-300 hover:text-emerald-300 border border-slate-700 hover:border-emerald-500/40 transition"
+                      title="Check all in this tier"
+                    >All</button>
+                    <button
+                      type="button"
+                      onclick="setTierAll('${sec.id}', '${tier.id}', false)"
+                      class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 hover:bg-rose-500/20 text-slate-300 hover:text-rose-300 border border-slate-700 hover:border-rose-500/40 transition"
+                      title="Uncheck all in this tier"
+                    >None</button>
+                  </div>
+                </div>
+
+                <!-- Accordion Body -->
+                ${isOpen ? `
+                  <div class="px-4 pb-4 pt-2 border-t border-ark-border/60">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2">
+                      ${itemsGrid}
+                    </div>
+                  </div>
+                ` : ''}
+              </div>
+            `;
+          }).join('');
+
+          if (!tiersHtml.trim()) return '';
+
+          return `
+            <section class="space-y-3">
+              <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2 px-1">
+                <div>
+                  <h2 class="font-display text-base sm:text-lg font-bold tracking-wide text-white">${escapeHtml(sec.fullTitle)}</h2>
+                  <p class="text-xs text-slate-400">${escapeHtml(sec.description)}</p>
+                </div>
+                <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold border ${sAccent.badge} self-start sm:self-auto">
+                  ${secStat.checked} / ${secStat.total} • ${secPct}%
+                </span>
+              </div>
+              <div class="space-y-3">${tiersHtml}</div>
+            </section>
+          `;
+        }).join('');
+
+      container.innerHTML = sectionsHtml;
+      emptyState.classList.toggle('hidden', totalVisibleItems > 0);
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderAll() {
+      const stats = getStats();
+      renderDashboard(stats);
+      renderCategoryTabs();
+      renderChecklist(stats);
+    }
+
+    // =========================================================================
+    // INTERACTIONS
+    // =========================================================================
+    window.toggleItem = function (id) {
+      if (checkedMap[id]) {
+        delete checkedMap[id];
+      } else {
+        checkedMap[id] = true;
+      }
+      saveProgress();
+      renderAll();
+    };
+
+    window.toggleTier = function (tierId) {
+      openTiers[tierId] = !openTiers[tierId];
+      saveOpenState();
+      renderChecklist(getStats());
+    };
+
+    window.setTierAll = function (sectionId, tierId, checked) {
+      const sec = CHECKLIST_DATA.find(s => s.id === sectionId);
+      const tier = sec?.tiers.find(t => t.id === tierId);
+      if (!tier) return;
+      tier.items.forEach((_, idx) => {
+        const id = makeItemId(sectionId, tierId, idx);
+        if (checked) {
+          checkedMap[id] = true;
+        } else {
+          delete checkedMap[id];
+        }
+      });
+      saveProgress();
+      renderAll();
+      showToast(checked ? `Checked all in ${tier.name}` : `Cleared ${tier.name}`);
+    };
+
+    window.selectCategory = function (catId) {
+      activeCategory = catId;
+      renderAll();
+    };
+
+    // Expand / Collapse All
+    document.getElementById('expandAllBtn').addEventListener('click', () => {
+      CHECKLIST_DATA.forEach(s => s.tiers.forEach(t => { openTiers[t.id] = true; }));
+      saveOpenState();
+      renderChecklist(getStats());
+    });
+
+    document.getElementById('collapseAllBtn').addEventListener('click', () => {
+      CHECKLIST_DATA.forEach(s => s.tiers.forEach(t => { openTiers[t.id] = false; }));
+      saveOpenState();
+      renderChecklist(getStats());
+    });
+
+    // Search
+    const searchInput = document.getElementById('searchInput');
+    const clearSearchBtn = document.getElementById('clearSearchBtn');
+    searchInput.addEventListener('input', (e) => {
+      searchQuery = e.target.value;
+      clearSearchBtn.classList.toggle('hidden', !searchQuery);
+      renderChecklist(getStats());
+    });
+    clearSearchBtn.addEventListener('click', () => {
+      searchQuery = '';
+      searchInput.value = '';
+      clearSearchBtn.classList.add('hidden');
+      renderChecklist(getStats());
+    });
+
+    // Status Filters
+    document.querySelectorAll('.status-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        statusFilter = btn.dataset.status;
+        document.querySelectorAll('.status-btn').forEach(b => {
+          const isActive = b.dataset.status === statusFilter;
+          b.className = `status-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition border ${
+            isActive
+              ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30'
+              : 'text-slate-400 hover:text-slate-200 border-transparent'
+          }`;
+        });
+        renderChecklist(getStats());
+      });
+    });
+
+    // Export JSON Backup
+    document.getElementById('exportBtn').addEventListener('click', () => {
+      const payload = {
+        app: 'ARK Primal Fear Progression Tracker',
+        exportedAt: new Date().toISOString(),
+        checkedMap
+      };
+      if (window.AndroidBridge) {
+        AndroidBridge.saveFile(`ark-primal-fear-progress-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(payload, null, 2));
+        return;
+      }
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `ark-primal-fear-progress-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast('Backup exported as JSON');
+    });
+
+    // Import JSON Backup
+    document.getElementById('importInput').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          const imported = parsed.checkedMap || parsed;
+          if (typeof imported !== 'object' || imported === null) {
+            throw new Error('Invalid format');
+          }
+          checkedMap = imported;
+          saveProgress();
+          renderAll();
+          showToast('Progress imported successfully');
+        } catch (err) {
+          showToast('Invalid JSON backup file');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    // Reset Modal
+    const resetModal = document.getElementById('resetModal');
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      resetModal.classList.remove('hidden');
+      resetModal.classList.add('flex');
+    });
+    document.getElementById('cancelResetBtn').addEventListener('click', () => {
+      resetModal.classList.add('hidden');
+      resetModal.classList.remove('flex');
+    });
+    document.getElementById('confirmResetBtn').addEventListener('click', () => {
+      checkedMap = {};
+      saveProgress();
+      resetModal.classList.add('hidden');
+      resetModal.classList.remove('flex');
+      renderAll();
+      showToast('All progress has been reset');
+    });
+    resetModal.addEventListener('click', (e) => {
+      if (e.target === resetModal) {
+        resetModal.classList.add('hidden');
+        resetModal.classList.remove('flex');
+      }
+    });
+
+    // Initial render
+    renderAll();
+  </script>
+</body>
+</html>
